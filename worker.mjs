@@ -33,7 +33,7 @@ async function handle(req,env){
  if(!admin&&!(reader&&action==='list')&&!(moderator&&['list','hide','checked'].includes(action)))return deny(403)
  if(action==='schedule'){
  if(!Number.isInteger(day)||day<=today||day>today+30||typeof question!=='string'||filter(question)||question.length>50||typeof sourceURL!=='string'||!/^https:\/\//.test(sourceURL)||sourceURL.length>500)return deny(400)
- await db.prepare('INSERT OR REPLACE INTO topics VALUES(?,?,?)').bind(day,question,sourceURL).run()
+ await db.prepare('INSERT OR REPLACE INTO topics(day,question,source) VALUES(?,?,?)').bind(day,question,sourceURL).run()
  }else if(['hide','restore','checked'].includes(action)){
  if(!Number.isSafeInteger(id))return deny(400)
  await db.prepare(`INSERT INTO decisions SELECT id,?,? FROM posts WHERE id=? AND expiry>?
@@ -46,12 +46,12 @@ async function handle(req,env){
  }
  if(!Number.isInteger(day)||day<0||day>today||typeof token!=='string'||!/^[0-9a-f-]{36}$/.test(token))return deny(400)
  const viewer=await digest(token)
- const topic=await db.prepare('SELECT question FROM topics WHERE day=?').bind(day).first()
+ const topic=await db.prepare('SELECT question,source,summary FROM topics WHERE day=?').bind(day).first()
  const feed=async()=>{
  const {results}=await db.prepare(`SELECT p.id,p.text,p.at,p.author=? AS mine,count(h.viewer) AS total,
  max(CASE WHEN h.viewer=? THEN 1 ELSE 0 END) AS liked FROM posts p LEFT JOIN hearts h ON h.post=p.id
  WHERE p.day=? AND p.expiry>? AND NOT EXISTS(SELECT 1 FROM decisions WHERE post=p.id AND hidden=1) GROUP BY p.id ORDER BY p.id DESC LIMIT 60`).bind(viewer,viewer,day,Date.now()).all()
- return json({topic:topic?.question||null,posts:results.reverse().map(p=>({id:p.id,text:p.text,at:p.at,mine:!!p.mine,liked:!!p.liked,base:p.total-p.liked,row:p.id%4}))})
+ return json({topic:topic?.question||null,about:topic?.source?{summary:topic.summary||null,source:topic.source}:null,posts:results.reverse().map(p=>({id:p.id,text:p.text,at:p.at,mine:!!p.mine,liked:!!p.liked,base:p.total-p.liked,row:p.id%4}))})
  }
  if(url.pathname==='/api/feed')return feed()
  if(day!==today)return deny(409)
