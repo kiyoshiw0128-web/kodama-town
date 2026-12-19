@@ -17,6 +17,7 @@ const day=Math.floor((Date.now()+32400000)/86400000),token=crypto.randomUUID()
 import {questions} from './policy.mjs'
 env.ADMIN_KEY=crypto.randomUUID()
 env.PATROL_KEY=crypto.randomUUID()
+env.MODERATOR_KEY=crypto.randomUUID()
 async function call(path,extra={},auth=''){
  const res=await worker.fetch(new Request('https://example.org/api/'+path,{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json','Origin':'https://example.org','Content-Length':'240','CF-Connecting-IP':'192.0.2.'+(++n)},body:JSON.stringify({day,token,question:questions[day%8],proof:'test',comment:'本屋さん',...extra})}),env)
  const result=await res.json()
@@ -39,6 +40,10 @@ const admin=(action,extra={})=>call('admin',{action,id:1,...extra},env.ADMIN_KEY
 assert.equal((await call('admin',{action:'list'}))[0],403)
 assert.equal((await call('admin',{action:'hide',id:1},env.PATROL_KEY))[0],403)
 assert.equal((await call('admin',{action:'list'},env.PATROL_KEY))[1].rows[0].reasons,'宣伝')
+for(const action of ['restore','schedule'])assert.equal((await call('admin',{action,id:1},env.MODERATOR_KEY))[0],403)
+assert.equal((await call('admin',{action:'list'},env.MODERATOR_KEY))[0],200)
+assert.equal((await call('admin',{action:'hide',id:1},env.MODERATOR_KEY))[1].rows[0].hidden,1)
+assert.equal((await admin('restore'))[1].rows[0].hidden,0)
 assert.equal((await admin('hide'))[0],200)
 assert.equal((await admin('checked'))[1].rows[0].hidden,1)
 assert.equal((await call('feed'))[1].length,0)

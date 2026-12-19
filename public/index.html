@@ -152,7 +152,7 @@ atlas.onclick=e=>{x=main.clientWidth/2-w*e.offsetX/atlas.clientWidth;y=main.clie
 let offset=0,day,key,entries,state,actors=[],selected=0,x=0,y=0,w,h,time=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,available=true
 function stamp(){return Math.floor((Date.now()+32400000)/86400000)}
 function save(){}
-function hint(s){$('#hint').classList.remove('error');$('#hint').textContent=s+(offline?'　体験版・この画面のみ（簡易検査）':'　投稿時に問いと回答をTypeSafe AIへ送信します。')}
+function hint(s){$('#hint').classList.remove('error');$('#hint').textContent=s+(offline?'　体験版・この画面のみ（簡易検査）':'　投稿時に問いと回答をTypeSafe AIへ送信し、掲載後はAI（Claude）が見回ります。')}
 let revision=0,pendingProof,topic=null,rotation=0
 const demoPosts=new Map()
 const offline=location.protocol==='file:'

@@ -26,7 +26,9 @@ async function handle(req,env){
  const auth=req.headers.get('Authorization')
  const admin=env.ADMIN_KEY?.length>=32&&auth==='Bearer '+env.ADMIN_KEY
  const reader=env.PATROL_KEY?.length>=32&&auth==='Bearer '+env.PATROL_KEY
- if(!admin&&!(reader&&action==='list'))return deny(403)
+ // 定期実行のClaude用。読み取り・非表示・確認済みだけ。復元と問いの予約はできない
+ const moderator=env.MODERATOR_KEY?.length>=32&&auth==='Bearer '+env.MODERATOR_KEY
+ if(!admin&&!(reader&&action==='list')&&!(moderator&&['list','hide','checked'].includes(action)))return deny(403)
  if(action==='schedule'){
  if(!Number.isInteger(day)||day<=today||day>today+30||typeof question!=='string'||filter(question)||question.length>55||typeof sourceURL!=='string'||!/^https:\/\//.test(sourceURL)||sourceURL.length>500)return deny(400)
  await db.prepare('INSERT OR REPLACE INTO topics VALUES(?,?,?)').bind(day,question,sourceURL).run()
