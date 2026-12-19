@@ -19,6 +19,14 @@ NODE_PATH="$HOME/Documents/remotion/node_modules" node turnstile-test.cjs
 
 最後の試験はこのMacにあるPlaywrightとChromeを使う。Playwrightを導入済みの他の環境ではNODE_PATHを省ける。失敗、時間切れ、期限切れ、描画失敗、回答の編集、昨日の町への往復、問いの変更、午前0時の切り替え、成功通知の重複を確認する。入力は架空。町への送信先は試験内で模擬する。
 
+### 実投稿の通し試験（外部通信なし）
+
+画面から投稿し、worker.mjs（`wrangler dev --local`）とローカルD1を通って、町に表示されるまでを確かめる。Turnstileの判定とJevだけを模擬する（e2e/worker.mjs）。実キーは使わず、デプロイもしない。1分あたりの件数制限を測るので、実行に1〜2分かかる。
+
+```sh
+WRANGLER_BIN=<wranglerのパス> NODE_PATH="$HOME/Documents/remotion/node_modules" node e2e-test.cjs
+```
+
 ### Cloudflareに接続する試験
 
 このMacの同期対象外にある `~/.config/kodama-town-staging/` に、D1の識別子を記録した `d1-id` と、Turnstile用の `turnstile.json` がある。フォルダは本人だけがアクセスでき、ファイルは本人だけが読み書きできる状態を保つ。鍵の値は表示しない。設定を別のPCにコピーしない。

@@ -1,0 +1,6 @@
+{
+ "name":"kodama-town-e2e","main":"worker.mjs","compatibility_date":"2025-09-01",
+ "assets":{"directory":"../public"},
+ "d1_databases":[{"binding":"DB","database_name":"kodama-town-e2e","database_id":"e2e-local"}],
+ "vars":{"DAILY_LIMIT":"100"}
+}
