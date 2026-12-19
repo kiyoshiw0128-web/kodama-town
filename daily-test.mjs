@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import {DatabaseSync} from 'node:sqlite'
+import {readFileSync} from 'node:fs'
+import worker from './worker.mjs'
+import {newsDay} from './daily.mjs'
+const db=new DatabaseSync(':memory:')
+db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
+const key=crypto.randomUUID()
+const env={NEWS_KEY:key,DB:{prepare:s=>({bind:(...a)=>({first:()=>db.prepare(s).get(...a),all:()=>({results:db.prepare(s).all(...a)}),run:()=>({meta:db.prepare(s).run(...a)})})})}}
+const span=86400000
+assert.equal(Array.from({length:10},(_,i)=>newsDay(i)).filter(Boolean).length,7)
+let day=21000
+while(!newsDay(day)) day++
+const now=(day-1)*span
+Date.now=()=>now
+const candidates=['町にどんな公園がほしい？','公園で何をして遊ぶ？','木陰で何を読む？'].map(question=>({question,sourceURL:'https://example.org/park',publishedAt:new Date(now-3600000).toISOString()}))
+async function send(extra={},auth=key){
+ const body=JSON.stringify({day,candidates,...extra})
+ return worker.fetch(new Request('https://example.org/api/daily',{method:'POST',body,headers:{Origin:'https://example.org','Content-Type':'application/json','Content-Length':Buffer.byteLength(body),Authorization:'Bearer '+auth}}),env)
+}
+assert.equal((await send({},'bad')).status,403)
+assert.equal((await send({day:day+1})).status,400)
+assert.equal((await send({candidates:candidates.slice(1)})).status,422)
+for(const publishedAt of [now-span-1,now+1]){
+ const r=await send({candidates:candidates.map(c=>({...c,publishedAt:new Date(publishedAt).toISOString()}))})
+ assert.equal((await r.json()).status,'日常')
+}
+assert.equal((await (await send()).json()).status,'予約済み')
+assert.equal((await (await send({candidates:candidates.slice().reverse()})).json()).status,'既存の予約を維持')
+assert.equal(db.prepare('SELECT question FROM topics').get().question,candidates[0].question)
+async function readTopic(t){
+ Date.now=()=>t
+ const body=JSON.stringify({day,token:crypto.randomUUID()})
+ const response=await worker.fetch(new Request("https://example.org/api/feed",{method:"POST",body,headers:{Origin:"https://example.org","Content-Type":"application/json","Content-Length":body.length}}),env)
+ return [response.status,(await response.json()).topic]
+}
+const midnight=day*span-32400000
+assert.deepEqual(await readTopic(midnight-1),[400,undefined])
+assert.deepEqual(await readTopic(midnight),[200,candidates[0].question])
+day+=2;Date.now=()=>now+2*span
+assert.equal((await (await send()).json()).status,'日常')
+assert.equal(db.prepare('SELECT count(*) n FROM topics').get().n,1)
+console.log('daily PASS')

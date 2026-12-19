@@ -1,0 +1,7 @@
+{
+ "name":"kodama-town","main":"worker.mjs","compatibility_date":"2025-09-01",
+ "assets":{"directory":"./public"},
+ "d1_databases":[{"binding":"DB","database_name":"kodama-town","database_id":"REPLACE_WITH_D1_ID"}],
+ "triggers":{"crons":["*/15 * * * *"]},
+ "vars":{"DAILY_LIMIT":"100"}
+}

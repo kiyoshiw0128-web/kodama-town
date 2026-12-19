@@ -1,0 +1,5 @@
+.wrangler/
+.dev.vars
+.audit/
+*.png
+node_modules/

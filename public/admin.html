@@ -1,0 +1,64 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>こだま町｜管理室</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:24px;color:#234138;background:#fdfbf3;font:15px/1.7 Meiryo,sans-serif}header,.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center}h1,h2{font-family:serif;margin:12px 0}header{justify-content:space-between;border-bottom:2px solid #285246}section{margin:24px 0 36px}input,button,select{font:inherit;color:inherit;padding:8px 12px;border:1px solid #a0b3a7;border-radius:6px;background:white;max-width:100%}button{cursor:pointer}button:hover{border-color:#182e21}button:disabled{opacity:.5}.primary{background:#225a49;color:white}.warn{color:#a24225}small,summary{color:#586e62}article{border-bottom:1px solid #d0d8ce;display:grid;grid-template-columns:1fr 190px auto;align-items:center;gap:20px;padding:16px 0}p{overflow-wrap:anywhere;margin:6px 0}label{display:block;margin:8px 0}label input{display:block;width:100%}#notice{position:sticky;top:0;background:#f9eed3;padding:9px}#stats{margin-right:auto}#login{padding:18px 0}details{margin:12px 0}summary{cursor:pointer}@media(max-width:700px){article{display:block}article div{margin:8px 0}body{padding:14px}}
+</style>
+<header><h1>こだま町　管理室</h1><span>町の声と、明日の問い</span></header>
+<form id="login" class="bar"><input type="password" id="key" placeholder="管理用の鍵" aria-label="管理用の鍵" autocomplete="off" required><button class="primary">管理室を開く</button></form>
+<p id="notice" role="status">鍵はこの画面を閉じると消えます。</p>
+<main hidden><section><div class="bar"><h2>町の声</h2><span id="stats"></span><select id="view" aria-label="絞り込み"><option>すべて</option><option>通報あり</option><option>未確認</option><option>非表示</option></select><button id="reload">更新</button><button id="exit">退出</button></div><div id="rows"></div></section>
+<section><h2>問いを予約する</h2><p>日本時間の翌日から30日先まで。同じ日を選ぶと予約を差し替えます。</p>
+<div id="plans"></div>
+<details open><summary>話題から問いを考える</summary>
+<p>冬至　→　一年で夜がいちばん長い日。今夜は何をして過ごしたい？</p>
+<p>今年の漢字　→　あなたの一年を漢字一文字で表すなら？</p>
+<p>スポーツの決勝　→　応援してもらって、今も覚えている言葉は？</p>
+<small>事実と日付を一次情報で確認。個人への評価や被害体験の告白を求めず、知らない人も答えられる形に。</small></details>
+<form id="plan"><label>掲載日<input id="date" type="date" required></label><label>問い（55文字以内）<input id="question" maxlength="55" required></label><label>確認した出典（管理用）<input id="source" type="url" pattern="https://.+" maxlength="500" required></label><button class="primary">この問いを予約</button></form></section></main>
+<script>
+const $=s=>document.querySelector(s),demo=location.protocol==='file:',day=Math.floor((Date.now()+32400000)/86400000)
+const iso=n=>new Date(n*86400000).toISOString().slice(0,10)
+let data={today:day,topics:[],rows:['こたつでみかんを食べたい。','読みかけの本を最後まで。','静かな夜道を散歩する。'].map((text,i)=>({id:i+1,text,question:'今夜は何をして過ごしたい？',likes:3-i,at:Date.now()-i*60000,reasons:i===0?'無関係・その他':null,hidden:0}))}
+function el(t,v){const a=document.createElement(t);a.textContent=v;return a}
+function render(){
+ $('main').hidden=false;$('#login').hidden=true
+ const {today,rows,topics}=data
+ $('#date').min=iso(today+1);$('#date').max=iso(today+30);if(!$('#date').value)$('#date').value=iso(today+1)
+ $('#plans').replaceChildren(...topics.map(t=>el('p',iso(t.day)+'　'+t.question+'　'+t.source)))
+ $('#stats').textContent=rows.length+'件　通報あり '+rows.filter(p=>p.reasons).length+'件'
+ const list=$('#rows');list.replaceChildren()
+ for(const p of rows){
+ const fresh=!p.reviewed||p.lastReport>p.reviewed
+ if(![true,p.reasons,fresh,p.hidden][$('#view').selectedIndex])continue
+ const row=el('article',''),msg=el('div',''),meta=el('div',''),buttons=el('div','')
+ msg.append(el('small','#'+p.id+'　'+p.question),el('p',p.text),el('small',new Date(p.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+'　♥ '+p.likes))
+ meta.append(el('strong',p.hidden?'非表示':fresh?'未確認':'確認済み'),el('p',p.reasons?'通報 '+p.reasons.split(',').length+'件　'+[...new Set(p.reasons.split(','))].join('、'):'通報なし'))
+ if(p.reasons)meta.className='warn'
+ for(const [act,title] of (p.hidden?[['restore','復元']]:[['checked','確認済み'],['hide','非表示']])){
+ const b=el('button',title);b.onclick=()=>run(act,{id:p.id});buttons.append(b)
+ }
+ row.append(msg,meta,buttons);list.append(row)
+ }
+ if(!list.children.length)list.append(el('p','該当する投稿はありません。'))
+}
+let busy=false
+async function run(action,extra={}){
+ if(busy)return
+ busy=true
+ try{
+ if(demo){
+ if(extra.id)Object.assign(data.rows.find(p=>p.id===extra.id),{hidden:action==='hide',reviewed:Date.now()})
+ if(action==='schedule')data.topics=[...data.topics.filter(t=>t.day!==extra.day),{...extra,source:extra.sourceURL}]
+ }else{
+ const r=await fetch('/api/admin',{method:'POST',headers:{Authorization:'Bearer '+$('#key').value,'Content-Type':'application/json'},body:JSON.stringify({action,...extra}),signal:AbortSignal.timeout(10000)})
+ if(!r.ok)throw Error()
+ data=await r.json()
+ }
+ render();$('#notice').textContent=(demo?'操作見本・架空の投稿です。変更は保存されません。　':'')+({list:'更新しました。',hide:'非表示にしました。',restore:'復元しました。',checked:'確認済みにしました。',schedule:'予約しました。'})[action]
+ }catch{$('#notice').textContent='操作できませんでした。権限や入力内容を確認してください。'}finally{busy=false}
+}
+$('#view').onchange=render;$('#reload').onclick=()=>run('list')
+$('#exit').onclick=()=>{$('#key').value='';location.reload()}
+$('#login').onsubmit=e=>{e.preventDefault();run('list')}
+$('#plan').onsubmit=e=>{e.preventDefault();run('schedule',{day:Date.parse($('#date').value)/86400000,question:$('#question').value.trim(),sourceURL:$('#source').value})}
+if(demo)run('list')
+</script></html>
