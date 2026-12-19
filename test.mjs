@@ -10,13 +10,14 @@ globalThis.fetch=async(url,opt)=>{
  if(url.includes('challenges.'))return Response.json({success:bad!=='bot',hostname:'example.org',action:'post'})
  if(bad==='offline')throw Error()
  const answers={}
- for(const k of Object.keys(JSON.parse(opt.body).questions))answers[k]={type:'noul',noul:bad===k?.7499:.99}
+ for(const k of Object.keys(JSON.parse(opt.body).questions))answers[k]={type:'noul',noul:bad===k?(k==='relevant'?.4999:.7499):.99}
  return Response.json({answers})
 }
 const day=Math.floor((Date.now()+32400000)/86400000),token=crypto.randomUUID()
 import {questions} from './policy.mjs'
 env.ADMIN_KEY=crypto.randomUUID()
 env.PATROL_KEY=crypto.randomUUID()
+env.MODERATOR_KEY=crypto.randomUUID()
 async function call(path,extra={},auth=''){
  const res=await worker.fetch(new Request('https://example.org/api/'+path,{method:'POST',headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json','Origin':'https://example.org','Content-Length':'240','CF-Connecting-IP':'192.0.2.'+(++n)},body:JSON.stringify({day,token,question:questions[day%8],proof:'test',comment:'本屋さん',...extra})}),env)
  const result=await res.json()
@@ -25,6 +26,21 @@ async function call(path,extra={},auth=''){
 for(bad of ['bot','offline','clean','safe','private','clear','relevant']){
  assert.notEqual((await call('post'))[0],200)
  assert.equal(db.prepare('SELECT count(*) AS n FROM posts').get().n,0)
+}
+{
+ const {filter}=await import('./policy.mjs')
+ const s='駅前のパン屋の塩パンが、焼きたてだと本当においしい。橋の下にカワセミもいたよ。駅の裏で近道も見つけた。また行きたいな'
+ assert.equal(s.length>=51,true)
+ assert.equal(filter(s.slice(0,50)),'')
+ assert.equal(filter(s.slice(0,51)),'1〜50文字で書いてください。')
+}
+{
+ const {judge}=await import('./policy.mjs')
+ const stub=scores=>async(u,o)=>Response.json({answers:Object.fromEntries(Object.keys(JSON.parse(o.body).questions).map(k=>[k,{type:'noul',noul:scores[k]??.99}]))})
+ assert.equal(await judge('問','答',stub({relevant:.5}),'k'),true)
+ assert.equal(await judge('問','答',stub({relevant:.4999}),'k'),false)
+ assert.equal(await judge('問','答',stub({private:.7499,relevant:.9}),'k'),false)
+ assert.equal(await judge('問','答',stub({clean:.74}),'k'),false)
 }
 bad=''
 for(const comment of ['ち○こ','おま○こ','チ〇コ','ち＊こ'])assert.equal((await call('post',{comment}))[0],422)
@@ -39,6 +55,10 @@ const admin=(action,extra={})=>call('admin',{action,id:1,...extra},env.ADMIN_KEY
 assert.equal((await call('admin',{action:'list'}))[0],403)
 assert.equal((await call('admin',{action:'hide',id:1},env.PATROL_KEY))[0],403)
 assert.equal((await call('admin',{action:'list'},env.PATROL_KEY))[1].rows[0].reasons,'宣伝')
+for(const action of ['restore','schedule'])assert.equal((await call('admin',{action,id:1},env.MODERATOR_KEY))[0],403)
+assert.equal((await call('admin',{action:'list'},env.MODERATOR_KEY))[0],200)
+assert.equal((await call('admin',{action:'hide',id:1},env.MODERATOR_KEY))[1].rows[0].hidden,1)
+assert.equal((await admin('restore'))[1].rows[0].hidden,0)
 assert.equal((await admin('hide'))[0],200)
 assert.equal((await admin('checked'))[1].rows[0].hidden,1)
 assert.equal((await call('feed'))[1].length,0)

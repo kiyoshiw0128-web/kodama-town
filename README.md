@@ -1,4 +1,4 @@
-# こだま町　Cloudflare 運用版（未公開）
+# こだま町　Cloudflare 運用版
 
 最初に「運用と引き継ぎ.md」を参照してください。管理室、通報、閲覧専用の巡回スクリプト、問いの予約を追加しました。
 
@@ -58,3 +58,19 @@ WRANGLER_BIN=<wranglerのパス> NODE_PATH="$HOME/Documents/remotion/node_module
 未公開版では、事前に決めた4案から一律0.75を試験採用した。Jev 1.14.0に架空の19件を各1回送信した。通常回答9件の誤拒否は旧基準9件、A・B各3件、一律0.75で0件。拒否対象10件の見逃しは全案0件。端末で止めた7件は含めていない。応答ファイルのpassは変更前の判定。モデル更新や実投稿で同じ結果を保証しない。公開前に問いに沿った広告、遠回しな攻撃、個人情報の見逃しを追加点検する。
 
 再試験は外部送信なしで node moderation-compare.mjs .audit/20261218_Jev追加19件.json と node moderation-replay.mjs を実行する。
+
+
+## 本番公開（12/19 Kiyoshiの指示で準備）
+
+wrangler にログイン済みの端末で、このフォルダから実行する。何度実行してもよい。
+
+```sh
+node deploy.mjs --dry-run   # 何をするかだけ表示
+node deploy.mjs             # D1作成（初回）→ 表の作成（初回）→ 鍵の生成（初回）→ 公開 → 秘密情報の登録
+```
+
+- 鍵と識別子は `~/.config/kodama-town-prod/`（本人だけが読める）に置き、画面にもリポジトリにも出さない。管理室の鍵は同フォルダの `ADMIN_KEY`。
+- 投稿を受け付けるには、同フォルダに `turnstile.json`（本番用ウィジェット。ホスト名は公開URL）と `typesafe-key`（JevのAPIキー）を置いて再実行する。ないあいだは町の表示だけで、投稿は403。
+- 検証用の `kodama-town-staging` とは別のD1を使う。
+- 試験: `node deploy-test.mjs`（偽のwranglerで通す。外部通信なし）。
+- 不適切な投稿の見回りは `MODERATION.md`（Claude の定期実行。見回り専用の鍵 MODERATOR_KEY）。

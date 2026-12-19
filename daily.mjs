@@ -4,7 +4,7 @@ export const newsDay=day=>![2,5,9].includes(day%10)
 function suitable(item,now){
  if(!item || typeof item.question!=='string'||typeof item.sourceURL!=='string')return false
  const {question,sourceURL,publishedAt}=item
- if(question.length>55||filter(question)||!question.endsWith('？')||/[\p{C}]|選挙|政党|死傷|災害|逮捕|戦争|処罰|賛成|反対/u.test(question))return false
+ if(question.length>50||filter(question)||!question.endsWith('？')||/[\p{C}]|選挙|政党|死傷|災害|逮捕|戦争|処罰|賛成|反対/u.test(question))return false
  if(typeof publishedAt!=='string'||!/(Z|[+-]\d\d:\d\d)$/.test(publishedAt))return false
  const age=now-Date.parse(publishedAt)
  if(!(age>=0&&age<=86400000)||sourceURL.length>500)return false

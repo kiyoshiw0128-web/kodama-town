@@ -2,6 +2,8 @@
 import worker from '../worker.mjs'
 const realFetch = globalThis.fetch
 globalThis.fetch = async (input, init) => {
+  // 本番の fetch と同じく、実行環境が受け付けない指定（redirect など）はここで例外にする
+  new Request(input, init)
   const url = typeof input === 'string' ? input : input.url
   if (url.startsWith('https://challenges.cloudflare.com/turnstile/v0/siteverify')) {
     const proof = new URLSearchParams(init.body).get('response')
