@@ -14,7 +14,7 @@ let day=21000
 while(!newsDay(day)) day++
 const now=(day-1)*span
 Date.now=()=>now
-const candidates=['町にどんな公園がほしい？','公園で何をして遊ぶ？','木陰で何を読む？'].map(question=>({question,summary:'町の中央に、大きな芝生の公園が今日ひらきました。',sourceURL:'https://example.org/park',publishedAt:new Date(now-3600000).toISOString()}))
+const candidates=['町にどんな公園がほしい？','公園で何をして遊ぶ？','木陰で何を読む？'].map(question=>({question,summary:'町の中央に、大きな芝生の公園が今日ひらきました。',outlet:'こだま新聞',sourceURL:'https://example.org/park',publishedAt:new Date(now-3600000).toISOString()}))
 async function send(extra={},auth=key){
  const body=JSON.stringify({day,candidates,...extra})
  return worker.fetch(new Request('https://example.org/api/daily',{method:'POST',body,headers:{Origin:'https://example.org','Content-Type':'application/json','Content-Length':Buffer.byteLength(body),Authorization:'Bearer '+auth}}),env)
@@ -30,8 +30,10 @@ for(const publishedAt of [now-span-1,now+1]){
  assert.equal((await r.json()).status,'日常')
 }
 // 要約がない・長すぎる・リンク入りの案は使わない
-for(const summary of [undefined,'短い','あ'.repeat(81),'詳しくは https://example.org で'])
+for(const summary of [undefined,'短い','公園がひらいた'.repeat(15),'詳しくは https://example.org で','一。二。三。四。五。'])
  assert.equal((await (await send({candidates:candidates.map(c=>({...c,summary}))})).json()).status,'日常')
+for(const outlet of [undefined,'','あ'.repeat(21),'https://x'])
+ assert.equal((await (await send({candidates:candidates.map(c=>({...c,outlet}))})).json()).status,'日常')
 assert.equal((await (await send()).json()).status,'予約済み')
 assert.equal((await (await send({candidates:candidates.slice().reverse()})).json()).status,'既存の予約を維持')
 assert.equal(db.prepare('SELECT question FROM topics').get().question,candidates[0].question)
@@ -44,7 +46,7 @@ async function readTopic(t){
 }
 const midnight=day*span-32400000
 assert.deepEqual(await readTopic(midnight-1),[400,undefined,undefined])
-assert.deepEqual(await readTopic(midnight),[200,candidates[0].question,{summary:candidates[0].summary,source:candidates[0].sourceURL}])
+assert.deepEqual(await readTopic(midnight),[200,candidates[0].question,{summary:candidates[0].summary,outlet:'こだま新聞',source:candidates[0].sourceURL}])
 day+=2;Date.now=()=>now+2*span
 assert.equal((await (await send()).json()).status,'日常')
 assert.equal(db.prepare('SELECT count(*) n FROM topics').get().n,1)
