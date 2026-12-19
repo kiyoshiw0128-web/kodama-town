@@ -28,6 +28,13 @@ for(bad of ['bot','offline','clean','safe','private','clear','relevant']){
  assert.equal(db.prepare('SELECT count(*) AS n FROM posts').get().n,0)
 }
 {
+ const {filter}=await import('./policy.mjs')
+ const s='駅前のパン屋の塩パンが、焼きたてだと本当においしい。橋の下にカワセミもいたよ。駅の裏で近道も見つけた。また行きたいな'
+ assert.equal(s.length>=51,true)
+ assert.equal(filter(s.slice(0,50)),'')
+ assert.equal(filter(s.slice(0,51)),'1〜50文字で書いてください。')
+}
+{
  const {judge}=await import('./policy.mjs')
  const stub=scores=>async(u,o)=>Response.json({answers:Object.fromEntries(Object.keys(JSON.parse(o.body).questions).map(k=>[k,{type:'noul',noul:scores[k]??.99}]))})
  assert.equal(await judge('問','答',stub({relevant:.5}),'k'),true)

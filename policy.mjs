@@ -4,7 +4,7 @@ function filter(raw){
  if(/ちx+こ|まx+こ|せx+くす|おっx+い|ちx+ぽ/.test(flat))return '言葉を変えてください。'
  const retry='言葉を少し変えて、もう一度書いてみてください。'
  const unclear='どんなことを思ったか、言葉でもう少し教えてください。'
- if(!norm||raw.length>100)return '1〜100文字で書いてください。'
+ if(!norm||raw.length>50)return '1〜50文字で書いてください。'
  if(/https?:|www\.|@|(?:\d[\sー−-]*){10}|(?:^|[^\d])0(?:[\s().·・ー−‐‑–—-]*\d){9}|<[^>]+>/.test(norm))return '連絡先やリンク、タグは書かずに投稿してください。'
  if(/死ね|しねよ|殺す|くたばれ|ち[ん〇○x]ち[ん〇○x]|ち[ん〇○x]こ|ま[ん〇○x]こ|おっぱい|せっくす|えっちしたい|えろ動画|下半身露出|性行為|射精|勃起|陰茎|ぽるの|うんこ|うんちくさい|おしっこ|ふぇらちお|ちんぽ|おなにー|おなにい|えろ画像|すけべ|裸になれ/.test(flat)||/\b(sex|porn|fuck|dick|pussy)\b/i.test(norm))return retry
  if(!/\p{L}/u.test(flat)||/(.)\1{4,}|(..)\2{3,}|(...)\3{2,}/u.test(flat))return unclear

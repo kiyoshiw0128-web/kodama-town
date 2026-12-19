@@ -6,7 +6,8 @@ import {newsDay} from './daily.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
 const key=crypto.randomUUID()
-const env={NEWS_KEY:key,DB:{prepare:s=>({bind:(...a)=>({first:()=>db.prepare(s).get(...a),all:()=>({results:db.prepare(s).all(...a)}),run:()=>({meta:db.prepare(s).run(...a)})})})}}
+const mod=crypto.randomUUID()
+const env={NEWS_KEY:key,MODERATOR_KEY:mod,DB:{prepare:s=>({bind:(...a)=>({first:()=>db.prepare(s).get(...a),all:()=>({results:db.prepare(s).all(...a)}),run:()=>({meta:db.prepare(s).run(...a)})})})}}
 const span=86400000
 assert.equal(Array.from({length:10},(_,i)=>newsDay(i)).filter(Boolean).length,7)
 let day=21000
@@ -19,6 +20,9 @@ async function send(extra={},auth=key){
  return worker.fetch(new Request('https://example.org/api/daily',{method:'POST',body,headers:{Origin:'https://example.org','Content-Type':'application/json','Content-Length':Buffer.byteLength(body),Authorization:'Bearer '+auth}}),env)
 }
 assert.equal((await send({},'bad')).status,403)
+// 見回り用の鍵でも予約できる（日常枠の判定で保存はされない）
+assert.equal((await (await send({candidates:candidates.map((c,i)=>({...c,question:'町の公園で、子どもの頃によく遊んだ思い出や、今の休日の過ごし方を教えて'.repeat(2)+i+'？'}))},mod)).json()).status,'日常')
+assert.equal(db.prepare('SELECT count(*) n FROM topics').get().n,0)
 assert.equal((await send({day:day+1})).status,400)
 assert.equal((await send({candidates:candidates.slice(1)})).status,422)
 for(const publishedAt of [now-span-1,now+1]){
