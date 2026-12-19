@@ -78,6 +78,14 @@ function buildLights(){
  c.addColorStop(0,'#fff2a6');c.addColorStop(.25,'#ffb44799');c.addColorStop(1,'#ff8a2400')
  g.globalAlpha=power;g.fillStyle=c;g.fillRect(-r,-r,r*2,r*2);g.restore()
  }
+ // 街灯：元絵の街灯の位置。12/18夕方の夜景見本（night1366.png）の光から復元した座標
+ for(const [x,y,r] of [[98,451,34],[266,449,34],[465,449,34],[591,449,34],[770,452,32],[792,474,32],[961,480,34],[1088,451,34],[1201,446,34],[1386,446,34],[1570,451,34],[287,209,30],[1304,165,32],[1425,165,32],[731,639,34],[992,719,34],[1198,744,34],[131,661,34],[236,642,34]]){
+ pool(x,y,r*1.4,.85)
+ g.save();g.translate(x,y)
+ const k=g.createRadialGradient(0,0,0,0,0,2.4)
+ k.addColorStop(0,'#fffbe6');k.addColorStop(.6,'#ffe39aee');k.addColorStop(1,'#ffd27000')
+ g.fillStyle=k;g.fillRect(-2.4,-2.4,4.8,4.8);g.restore()
+ }
  // 元絵1774×887のガラス面ごとに中心と半径を指定。窓枠は描き足さない。
  for(const [x,y,rx,ry] of [
  [490,193,2,3],[496,193,3,3],[511,192,3,3],[517,192,2,3],
