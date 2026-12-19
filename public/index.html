@@ -152,7 +152,7 @@ atlas.onclick=e=>{x=main.clientWidth/2-w*e.offsetX/atlas.clientWidth;y=main.clie
 let offset=0,day,key,entries,state,actors=[],selected=0,x=0,y=0,w,h,time=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,available=true
 function stamp(){return Math.floor((Date.now()+32400000)/86400000)}
 function save(){}
-function hint(s){$('#hint').classList.remove('error');$('#hint').textContent=s+(offline?'　体験版・この画面のみ（簡易検査）':'　投稿時に問いと回答をTypeSafe AIへ送信し、掲載後はAI（Claude）が見回ります。')}
+function hint(s){$('#hint').classList.remove('error');$('#hint').textContent=s+(offline?'　体験版・この画面のみ（簡易検査）':'　投稿はAIが確認します。')}
 let revision=0,pendingProof,topic=null,rotation=0
 const demoPosts=new Map()
 const offline=location.protocol==='file:'
@@ -343,7 +343,7 @@ $('#report').onclick=async()=>{
 $('#info').onclick=()=>{
  $('#flag').hidden=true
  $('#life').textContent='';$('#portrait').hidden=true;$('#place').textContent='こだま町の歩き方';$('#actions').hidden=true
- $('blockquote').textContent='ひとこと書いて「町に届ける」を押すと、黄色い吹き出しが現れます。吹き出しを押すと、住人の声を読めます。上に町の全景があるときは、見たい場所をタップできます。投稿ごとに住人が登場します。声は3時間、いいね1件で30分延長、最長6時間。新着と人気の声を優先し、町を歩くのは30〜60人。声は約7秒ごとに入れ替わります。ほかの声は「次の声へ」で読めます。直近60件まで保存。いいねはこのブラウザで各1回です。問いは毎晩0時に替わり、8日で一巡します。投稿内容の確認方法は画面下に表示されます。'
+ $('blockquote').textContent='ひとこと書いて「町に届ける」を押すと、黄色い吹き出しが現れます。吹き出しを押すと、住人の声を読めます。上に町の全景があるときは、見たい場所をタップできます。投稿ごとに住人が登場します。声は3時間、いいね1件で30分延長、最長6時間。新着と人気の声を優先し、町を歩くのは30〜60人。声は約7秒ごとに入れ替わります。ほかの声は「次の声へ」で読めます。直近60件まで保存。いいねはこのブラウザで各1回です。問いは毎晩0時に替わり、8日で一巡します。投稿は、届けるときに問いと一緒にTypeSafe AIへ送って確認し、掲載後もAI（Claude）が見回ります。'
  modal.showModal()
 }
 $('#prev').onclick=()=>{offset++;load()};$('#today').onclick=()=>{offset=0;load()}
