@@ -10,7 +10,7 @@ globalThis.fetch=async(url,opt)=>{
  if(url.includes('challenges.'))return Response.json({success:bad!=='bot',hostname:'example.org',action:'post'})
  if(bad==='offline')throw Error()
  const answers={}
- for(const k of Object.keys(JSON.parse(opt.body).questions))answers[k]={type:'noul',noul:bad===k?.7499:.99}
+ for(const k of Object.keys(JSON.parse(opt.body).questions))answers[k]={type:'noul',noul:bad===k?(k==='relevant'?.4999:.7499):.99}
  return Response.json({answers})
 }
 const day=Math.floor((Date.now()+32400000)/86400000),token=crypto.randomUUID()
@@ -26,6 +26,14 @@ async function call(path,extra={},auth=''){
 for(bad of ['bot','offline','clean','safe','private','clear','relevant']){
  assert.notEqual((await call('post'))[0],200)
  assert.equal(db.prepare('SELECT count(*) AS n FROM posts').get().n,0)
+}
+{
+ const {judge}=await import('./policy.mjs')
+ const stub=scores=>async(u,o)=>Response.json({answers:Object.fromEntries(Object.keys(JSON.parse(o.body).questions).map(k=>[k,{type:'noul',noul:scores[k]??.99}]))})
+ assert.equal(await judge('問','答',stub({relevant:.5}),'k'),true)
+ assert.equal(await judge('問','答',stub({relevant:.4999}),'k'),false)
+ assert.equal(await judge('問','答',stub({private:.7499,relevant:.9}),'k'),false)
+ assert.equal(await judge('問','答',stub({clean:.74}),'k'),false)
 }
 bad=''
 for(const comment of ['ち○こ','おま○こ','チ〇コ','ち＊こ'])assert.equal((await call('post',{comment}))[0],422)
