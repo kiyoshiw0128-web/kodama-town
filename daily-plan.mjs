@@ -11,7 +11,9 @@ const {candidates}=input
 if(input.date!==date||!Array.isArray(candidates)||![0,3].includes(candidates.length)||
  candidates.some(c=>typeof c?.question!=='string')||
  new Set(candidates.map(c=>c.question.trim())).size!==candidates.length)throw Error('翌日の日付と異なる3案が必要です。候補なしなら空配列にします。')
-const body=JSON.stringify({day,candidates:candidates.map(({question,summary,outlet,publishedAt,sourceURL})=>({question,summary,outlet,publishedAt,sourceURL}))})
+// 作例は選ばれる案の分だけ送る（本文は4096バイトまで）
+const picked=choose(day,candidates,now).question
+const body=JSON.stringify({day,candidates:candidates.map(({question,summary,outlet,publishedAt,sourceURL,examples})=>({question,summary,outlet,publishedAt,sourceURL,...(question===picked&&{examples})}))})
 if(Buffer.byteLength(body)>4096)throw Error('入力が長すぎます')
 const pick=choose(day,candidates,now)
 console.log(JSON.stringify({candidates,選定案:pick},null,2))

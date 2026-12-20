@@ -1,4 +1,4 @@
-import {reserve} from './daily.mjs'
+import {reserve,validExamples,saveExamples} from './daily.mjs'
 import {judge,filter,questions} from './policy.mjs'
 const dayAt=t=>Math.floor((t+32400000)/86400000)
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}})
@@ -16,7 +16,7 @@ async function handle(req,env){
  if(req.method!=='POST'||req.headers.get('Origin')!==url.origin||req.headers.get('Content-Type')!=='application/json')return deny(403)
  const length=Number(req.headers.get('content-length'))
  if(!length||length>4096)return deny(413)
- const {candidates,day,token,comment,id,like,proof,reason,action,question,sourceURL}=await req.json()
+ const {candidates,day,token,comment,id,like,proof,reason,action,question,sourceURL,texts}=await req.json()
  if(url.pathname==='/api/daily'){
   // 翌日の問いの予約。定期実行のClaudeは見回りと同じ MODERATOR_KEY で呼ぶ（候補はreserveで検査され、管理者の予約は上書きしない）
   const auth=req.headers.get('Authorization')
@@ -34,6 +34,10 @@ async function handle(req,env){
  if(action==='schedule'){
  if(!Number.isInteger(day)||day<=today||day>today+30||typeof question!=='string'||filter(question)||question.length>50||typeof sourceURL!=='string'||!/^https:\/\//.test(sourceURL)||sourceURL.length>500)return deny(400)
  await db.prepare('INSERT OR REPLACE INTO topics(day,question,source) VALUES(?,?,?)').bind(day,question,sourceURL).run()
+ }else if(action==='examples'){
+ if(!Number.isInteger(day)||day<today||day>today+30||!validExamples(texts))return deny(400)
+ const t=await db.prepare('SELECT question FROM topics WHERE day=?').bind(day).first()
+ await saveExamples(db,day,t?.question||questions[day%questions.length],texts)
  }else if(['hide','restore','checked'].includes(action)){
  if(!Number.isSafeInteger(id))return deny(400)
  await db.prepare(`INSERT INTO decisions SELECT id,?,? FROM posts WHERE id=? AND expiry>?
@@ -47,11 +51,16 @@ async function handle(req,env){
  if(!Number.isInteger(day)||day<0||day>today||typeof token!=='string'||!/^[0-9a-f-]{36}$/.test(token))return deny(400)
  const viewer=await digest(token)
  const topic=await db.prepare('SELECT question,source,summary,outlet FROM topics WHERE day=?').bind(day).first()
+ // 作例の表がまだない本番DBでも町は動かす
+ const examples=async()=>{try{
+  const row=await db.prepare('SELECT texts FROM examples WHERE day=? AND question=?').bind(day,topic?.question||questions[day%questions.length]).first()
+  return row?JSON.parse(row.texts):[]
+ }catch{return []}}
  const feed=async()=>{
  const {results}=await db.prepare(`SELECT p.id,p.text,p.at,p.author=? AS mine,count(h.viewer) AS total,
  max(CASE WHEN h.viewer=? THEN 1 ELSE 0 END) AS liked FROM posts p LEFT JOIN hearts h ON h.post=p.id
  WHERE p.day=? AND p.expiry>? AND NOT EXISTS(SELECT 1 FROM decisions WHERE post=p.id AND hidden=1) GROUP BY p.id ORDER BY p.id DESC LIMIT 60`).bind(viewer,viewer,day,Date.now()).all()
- return json({topic:topic?.question||null,about:topic?.source?{summary:topic.summary||null,outlet:topic.outlet||null,source:topic.source}:null,posts:results.reverse().map(p=>({id:p.id,text:p.text,at:p.at,mine:!!p.mine,liked:!!p.liked,base:p.total-p.liked,row:p.id%4}))})
+ return json({topic:topic?.question||null,examples:await examples(),about:topic?.source?{summary:topic.summary||null,outlet:topic.outlet||null,source:topic.source}:null,posts:results.reverse().map(p=>({id:p.id,text:p.text,at:p.at,mine:!!p.mine,liked:!!p.liked,base:p.total-p.liked,row:p.id%4}))})
  }
  if(url.pathname==='/api/feed')return feed()
  if(day!==today)return deny(409)
