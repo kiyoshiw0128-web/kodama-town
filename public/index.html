@@ -32,7 +32,7 @@
 [data-sky=night] #blue{opacity:1}
 [data-sky=night] main{background:#17283d}
 [data-sky=night] #world .person{filter:brightness(.93) drop-shadow(0 0 2px #ffc66a88)}
-[data-sky=night] .bubble:not(.mine){background:#fff6df}
+[data-sky=night] .bubble:not(.mine){background:#fff6df}.bubble.sample{border-style:dashed;font-weight:400}.bubble.sample:after{border-style:dashed}.bubble.sample small{display:inline-block;border:1px solid #9b4a36;border-radius:4px;padding:0 5px;font-weight:700}
 #overview{position:relative;flex:none;isolation:isolate}
 #overview .light{display:none}
 
@@ -188,9 +188,9 @@ async function sync(name='feed',data={}){
   $('#about').replaceChildren(...(about.summary?[about.summary,' ']:[]),link);$('#about').hidden=false
  }else $('#about').hidden=true
  if(pendingProof&&pendingProof.question!==$('h1').textContent)endProof('問いが変わりました。内容を確認して、もう一度「町に届ける」を押してください。')
- if(name==='feed'&&JSON.stringify(posts)===JSON.stringify(state.posts)&&!topic)return
+ if(name==='feed'&&JSON.stringify([posts,result.examples||[]])===JSON.stringify([state.posts,state.examples||[]])&&!topic)return
  const open=modal.open&&!$('#actions').hidden?entries[current]?.id:null
- state={posts,likes:Object.fromEntries(posts.map(p=>[p.id,p.liked]))}
+ state={posts,examples:result.examples||[],likes:Object.fromEntries(posts.map(p=>[p.id,p.liked]))}
  rebuild();populate(name==='post')
  if(open!=null){const i=entries.findIndex(p=>p.id===open);if(i<0)modal.close();else show(i,'町の声')}
 }
@@ -206,7 +206,7 @@ function load(){topic=null;rotation=time;$('#about').hidden=true;
  state={posts:[],likes:{},seq:0}
  updateFeed();rebuild()
  updateSky()
- hint(offset?'この日の町は、眺めるだけ。':'声は3時間。いいねで最長6時間。住人の声と初期の票は作例です。')
+ hint(offset?'この日の町は、眺めるだけ。':'声は3時間。いいねで最長6時間。「作例」は運営が用意した例です。')
  reset()
 }
 
@@ -218,9 +218,10 @@ function rebuild(){
  const before=state.posts.length
  state.posts=state.posts.filter(p=>ends(p)>now).slice(-60)
  const ids=new Set(state.posts.map(p=>String(p.id)))
- for(const id of Object.keys(state.likes))if(!ids.has(id)&&!/^s[0-5]$/.test(id))delete state.likes[id]
+ for(const id of Object.keys(state.likes))if(!ids.has(id))delete state.likes[id]
  if(before!==state.posts.length)save()
- const samples=topic?[]:days[day%days.length].slice(1).map((text,i)=>({text,id:'s'+i,base:[2,0,4,1,0,3][i],row:(day+i)%4}))
+ // 作例は本物の声と合わせて5件になる分だけ。本物が増えるほど引っ込む。時事の問いの日はサーバの作例を使う
+ const samples=(state.examples?.length?state.examples:topic?[]:days[day%days.length].slice(1)).slice(0,Math.max(0,5-state.posts.length)).map((text,i)=>({text,id:'s'+i,row:(day+i)%4}))
  const [fresh,...rest]=state.posts.slice().reverse()
  rest.sort((a,b)=>votes(b)-votes(a)||b.id-a.id)
  entries=[...(fresh?[fresh]:[]),...rest,...samples]
@@ -252,10 +253,10 @@ function populate(arrival=false){
  if(arrival&&j===0)a.el.classList.add('arrival')
  a.el.dataset.row=p.row
  let b=document.createElement('button'),span=document.createElement('span')
- b.className='bubble'+(mine?' mine':'')+(mine&&j===0?' latest':'')+(arrival&&j===0?' arrival':'')
+ b.className='bubble'+(p.at?'':' sample')+(mine?' mine':'')+(mine&&j===0?' latest':'')+(arrival&&j===0?' arrival':'')
  span.textContent=p.text;b.append(span)
  const label=document.createElement('small')
- label.textContent=(state.likes[p.id]?'♥ ':'♡ ')+votes(p)+(mine?'　あなたの声':'')
+ label.textContent=p.at?(state.likes[p.id]?'♥ ':'♡ ')+votes(p)+(mine?'　あなたの声':''):'作例'
  b.append(label)
  b.onclick=()=>show(j,a.path[4]);world.append(b);a.b=b;a.idx=j;b.style.maxWidth=Math.min(205,Math.max(140,w*.18))+"px"
  })
@@ -359,9 +360,10 @@ function show(i,place){
  portrait.style.backgroundPosition='0% '+p.row*100/3+'%'
  $('#place').textContent=place+(p.at?(p.mine?'　あなたの答え':'　町の声'):'　作例')
  $('blockquote').textContent=p.text;$('#actions').hidden=false
- $('#life').textContent=p.at?'表示期限　'+new Date(ends(p)).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+' まで（問いは0時に更新）':'作例の初期いいね数は仮の値です。'
+ $('#life').textContent=p.at?'表示期限　'+new Date(ends(p)).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'})+' まで（問いは0時に更新）':'運営が用意した例です。本物の声が届くと町を離れます。'
  $('#heart').textContent=(state.likes[p.id]?'♥ ':'♡ ')+'いいね！ '+votes(p)
  $('#heart').disabled=!!offset||!p.at
+ $('#heart').hidden=!p.at
  $('#heart').setAttribute('aria-pressed',!!state.likes[p.id]);modal.showModal()
 }
 $('#heart').onclick=async()=>{
@@ -459,7 +461,7 @@ let last=0
 function tick(now){if(now-last>32){if(!paused&&!modal.open&&!world.querySelector('button:hover,button:focus-visible')){time+=Math.min(60,now-last)/1000;draw()}last=now}requestAnimationFrame(tick)}
 setInterval(refresh,1000);document.addEventListener('visibilitychange',refresh)
 pauseLabel();load();requestAnimationFrame(tick)
-if(offline){hint('住人の声と初期の票は作例です。')}
+if(offline){hint('「作例」は運営が用意した例です。')}
 else{const script=document.createElement('script');script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';document.head.append(script)}
 setInterval(()=>{if(!document.hidden&&!input.disabled)updateFeed()},15000)
 </script></html>

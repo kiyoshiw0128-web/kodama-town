@@ -20,15 +20,23 @@ function suitable(item,now){
 export function choose(day,candidates,now){
  if(newsDay(day)){
   const pick=candidates.find(c=>suitable(c,now))
-  if(pick)return {question:pick.question,sourceURL:pick.sourceURL,summary:pick.summary,outlet:pick.outlet}
+  if(pick)return {question:pick.question,sourceURL:pick.sourceURL,summary:pick.summary,outlet:pick.outlet,...(validExamples(pick.examples)&&{examples:pick.examples})}
  }
  return {question:questions[day%questions.length]}
 }
+// 作例は1〜5件。利用者の投稿と同じ手前の検査（50文字以内・連絡先や言葉づかい）を通るものだけ
+export const validExamples=list=>Array.isArray(list)&&list.length>=1&&list.length<=5&&new Set(list).size===list.length&&
+ list.every(t=>typeof t==='string'&&t===t.trim()&&!filter(t))
+export const saveExamples=(db,day,question,list)=>db.prepare('INSERT OR REPLACE INTO examples VALUES(?,?,?)').bind(day,question,JSON.stringify(list)).run()
 export async function reserve(db,day,candidates,now){
  if(!Array.isArray(candidates)||![0,3].includes(candidates.length)||
    new Set(candidates.map(c=>c?.question?.trim?.())).size!==candidates.length)return Response.json(false,{status:422})
  const pick=choose(day,candidates,now)
  if(!pick.sourceURL)return Response.json({status:'日常',...pick})
  const result=await db.prepare('INSERT OR IGNORE INTO topics(day,question,source,summary,outlet) VALUES(?,?,?,?,?)').bind(day,pick.question,pick.sourceURL,pick.summary,pick.outlet).run()
+ // 予約されている問いが同じときだけ作例を入れる（管理者が別の問いを予約した日には入れない）
+ // 同じ問いの作例が既にあれば残す（管理者が入れ直した分を、再実行で上書きしない）
+ if(pick.examples&&(await db.prepare('SELECT question FROM topics WHERE day=?').bind(day).first())?.question===pick.question)
+  await db.prepare('INSERT INTO examples VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET question=excluded.question,texts=excluded.texts WHERE examples.question<>excluded.question').bind(day,pick.question,JSON.stringify(pick.examples)).run()
  return Response.json(result.meta.changes?{status:'予約済み',...pick}:{status:'既存の予約を維持'})
 }

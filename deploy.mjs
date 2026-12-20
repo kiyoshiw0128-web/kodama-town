@@ -34,7 +34,7 @@ cf(['whoami'])
 if (!dry) fs.mkdirSync(conf, {recursive: true, mode: 0o700})
 if (!dry) fs.chmodSync(conf, 0o700)
 
-// 2. D1（初回だけ作成し、表を作る）
+// 2. D1（初回だけ作成する）
 let d1 = read('d1-id')
 if (!d1) {
   const out = cf(['d1', 'create', NAME, '--location', 'apac'])
@@ -65,11 +65,9 @@ if (!dry) {
   fs.writeFileSync(path.join(dist, 'wrangler.jsonc'), JSON.stringify(config, null, 1))
 }
 const cfgArg = ['--config', path.join(dist, 'wrangler.jsonc')]
-if (!read('schema-applied')) {
-  cf(['d1', 'execute', NAME, '--remote', '--file', path.join(here, 'schema.sql'), ...cfgArg])
-  save('schema-applied', new Date().toISOString())
-  log('表を作成しました')
-}
+// schema.sql は CREATE … IF NOT EXISTS だけなので毎回流す（後から足した表も本番に作られる）
+cf(['d1', 'execute', NAME, '--remote', '--file', path.join(here, 'schema.sql'), ...cfgArg])
+log('表を確認しました')
 
 // 4. 鍵（初回だけ乱数で作る。値は表示しない）
 for (const k of ['ADMIN_KEY', 'PATROL_KEY', 'MODERATOR_KEY', 'NEWS_KEY', 'IP_SALT'])

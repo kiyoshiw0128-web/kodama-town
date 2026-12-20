@@ -13,6 +13,7 @@
 ```sh
 node test.mjs
 node daily-test.mjs
+node examples-test.mjs
 node staging-check.mjs
 NODE_PATH="$HOME/Documents/remotion/node_modules" node turnstile-test.cjs
 ```

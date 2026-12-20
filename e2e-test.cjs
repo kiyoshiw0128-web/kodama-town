@@ -105,7 +105,7 @@ async function post(page, text, proofOK = true) {
         assert.equal(await post(a, '別の本屋さん' + width, false), 403)
         // 5 別のブラウザ（別の識別子）には他人の声として見え、いいねと通報ができる
         const b = await newViewer(browser, width)
-        await b.waitForSelector('.bubble')
+        await b.waitForFunction(t => entries.some(p => p.text === t), text)
         const id = (await api('admin', {action: 'list'}, admin))[1].rows.find(r => r.text === text).id
         await b.evaluate(t => show(entries.findIndex(p => p.text === t), 'e2e'), text)
         assert.equal(await b.isVisible('#flag'), true)
@@ -126,10 +126,35 @@ async function post(page, text, proofOK = true) {
         }
         assert.equal((await api('admin', {action: 'restore', id}, admin))[0], 200)
         assert.deepEqual(a.errors.concat(b.errors), [])
+        // 7 時事の問いの日の作例：印が出て、本物が増えるほど引っ込み、5件でなくなる
+        const samples = ['作例その一です', '作例その二です', '作例その三です', '作例その四です', '作例その五です']
+        sql('DELETE FROM posts')
+        sql("INSERT INTO topics(day,question,source) VALUES(" + today + ",'今日の話題を見て思い出したことは？','https://example.org')")
+        assert.equal((await api('admin', {action: 'examples', day: today, texts: samples}, admin))[0], 200)
+        const count = () => a.evaluate(() => entries.filter(p => !p.at).length)
+        const open = async () => { await a.reload(); await a.waitForFunction(() => window.turnstile); await a.waitForFunction(() => topic) }
+        await open()
+        assert.equal(await count(), 5)
+        await a.waitForSelector('.bubble.sample:visible')
+        assert.match(await a.locator('.bubble.sample:visible').first().innerText(), /作例/)
+        await a.screenshot({path: path.join(process.env.SHOT_DIR || persist, 'examples' + width + '.png')})
+        await a.evaluate(() => show(entries.findIndex(p => !p.at), 'e2e'))
+        assert.equal(await a.isVisible('#heart'), false)
+        assert.equal(await a.isVisible('#flag'), false)
+        for (let n = 1; n <= 5; n++) {
+          const now = Date.now()
+          sql("INSERT INTO posts(day,text,norm,author,at,expiry) VALUES(" + today + ",'本物" + n + "','n" + n + "','x'," + now + ',' + (now + 10800000) + ')')
+          if (n === 1 || n === 5) { await open(); await a.waitForFunction(k => state.posts.length === k, n); assert.equal(await count(), 5 - n) }
+        }
+        // 8 日常の問いの日でも、管理者が入れた作例が画面に出る
+        sql('DELETE FROM posts'); sql('DELETE FROM topics'); sql('DELETE FROM examples')
+        assert.equal((await api('admin', {action: 'examples', day: today, texts: ['手で入れた作例です']}, admin))[0], 200)
+        await a.reload(); await a.waitForFunction(() => window.turnstile)
+        await a.waitForFunction(() => entries.length === 1 && entries[0].text === '手で入れた作例です')
         console.log(tag, 'PASS')
         await a.context().close(); await b.context().close()
         // 次の幅のため掃除
-        for (const t of ['posts', 'quota', 'reports', 'hearts', 'decisions']) sql('DELETE FROM ' + t)
+        for (const t of ['posts', 'quota', 'reports', 'hearts', 'decisions', 'examples', 'topics']) sql('DELETE FROM ' + t)
       }
     } finally { await browser.close() }
     console.log('e2e PASS')
