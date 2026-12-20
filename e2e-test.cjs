@@ -146,6 +146,11 @@ async function post(page, text, proofOK = true) {
           sql("INSERT INTO posts(day,text,norm,author,at,expiry) VALUES(" + today + ",'本物" + n + "','n" + n + "','x'," + now + ',' + (now + 10800000) + ')')
           if (n === 1 || n === 5) { await open(); await a.waitForFunction(k => state.posts.length === k, n); assert.equal(await count(), 5 - n) }
         }
+        // 8 日常の問いの日でも、管理者が入れた作例が画面に出る
+        sql('DELETE FROM posts'); sql('DELETE FROM topics'); sql('DELETE FROM examples')
+        assert.equal((await api('admin', {action: 'examples', day: today, texts: ['手で入れた作例です']}, admin))[0], 200)
+        await a.reload(); await a.waitForFunction(() => window.turnstile)
+        await a.waitForFunction(() => entries.length === 1 && entries[0].text === '手で入れた作例です')
         console.log(tag, 'PASS')
         await a.context().close(); await b.context().close()
         // 次の幅のため掃除

@@ -35,6 +35,8 @@ export async function reserve(db,day,candidates,now){
  if(!pick.sourceURL)return Response.json({status:'日常',...pick})
  const result=await db.prepare('INSERT OR IGNORE INTO topics(day,question,source,summary,outlet) VALUES(?,?,?,?,?)').bind(day,pick.question,pick.sourceURL,pick.summary,pick.outlet).run()
  // 予約されている問いが同じときだけ作例を入れる（管理者が別の問いを予約した日には入れない）
- if(pick.examples&&(await db.prepare('SELECT question FROM topics WHERE day=?').bind(day).first())?.question===pick.question)await saveExamples(db,day,pick.question,pick.examples)
+ // 同じ問いの作例が既にあれば残す（管理者が入れ直した分を、再実行で上書きしない）
+ if(pick.examples&&(await db.prepare('SELECT question FROM topics WHERE day=?').bind(day).first())?.question===pick.question)
+  await db.prepare('INSERT INTO examples VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET question=excluded.question,texts=excluded.texts WHERE examples.question<>excluded.question').bind(day,pick.question,JSON.stringify(pick.examples)).run()
  return Response.json(result.meta.changes?{status:'予約済み',...pick}:{status:'既存の予約を維持'})
 }

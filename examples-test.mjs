@@ -39,6 +39,10 @@ const candidates=[0,1,2].map(i=>({question:'公園の話題'+'一二三'[i]+'を
 if(news){
  assert.equal((await call('daily',{day:news,candidates},env.MODERATOR_KEY))[1].status,'予約済み')
  assert.equal(db.prepare('SELECT texts FROM examples WHERE day=?').get(news).texts,'["作例その0"]')
+ // 管理者が入れ直した作例は、同じ予約をもう一度流しても残る
+ assert.equal((await set(['手で直した作例です'],news))[0],200)
+ await call('daily',{day:news,candidates},env.MODERATOR_KEY)
+ assert.equal(db.prepare('SELECT texts FROM examples WHERE day=?').get(news).texts,'["手で直した作例です"]')
  // 別の問いが予約済みの日には作例を入れない
  db.exec('DELETE FROM examples;DELETE FROM topics')
  db.prepare('INSERT INTO topics(day,question,source) VALUES(?,?,?)').run(news,'管理者が予約した問いは？','https://example.org')
