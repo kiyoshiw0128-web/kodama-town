@@ -12,8 +12,13 @@ fs.writeFileSync(stub, `#!/usr/bin/env node
 const fs=require('fs');const a=process.argv.slice(2)
 let extra=''
 if(a[0]==='secret')extra=' '+JSON.stringify(Object.keys(JSON.parse(fs.readFileSync(a[2],'utf8'))).sort())
-fs.appendFileSync(${JSON.stringify(calls)},a.slice(0,2).join(' ')+extra+'\\n')
+const cmd=a.includes('--command')?a[a.indexOf('--command')+1]:(a.includes('--file')?'file':'')
+fs.appendFileSync(${JSON.stringify(calls)},a.slice(0,2).join(' ')+(cmd?' '+cmd:'')+extra+'\\n')
 if(a[0]==='d1'&&a[1]==='create')console.log('{"d1_databases":[{"binding":"DB","database_name":"kodama-town","database_id":"0123abcd-0000-4000-8000-0123456789ab"}]}')
+if(a[0]==='d1'&&a.includes('--json')&&String(cmd).includes('PRAGMA table_info(topics)')){
+  const cols=(process.env.KODAMA_TOPIC_COLS||'day,question,source,summary,outlet').split(',')
+  console.log(JSON.stringify([{success:true,results:cols.map(name=>({name}))}]))
+}
 if(a[0]==='deploy')console.log('Deployed kodama-town\\n  https://kodama-town.example-sub.workers.dev')
 `, {mode: 0o755})
 const run = () => {
@@ -27,8 +32,10 @@ try {
   assert.match(out, /公開しました: https:\/\/kodama-town\.example-sub\.workers\.dev/)
   assert.match(out, /投稿の受付: なし/)
   let log = fs.readFileSync(calls, 'utf8').trim().split('\n')
-  assert.deepEqual(log.map(l => l.split(' ').slice(0, 2).join(' ')), ['whoami ', 'd1 create', 'd1 execute', 'deploy --config', 'secret bulk'].map(s => s.trim()))
-  assert.equal(log[4], 'secret bulk ["ADMIN_KEY","IP_SALT","MODERATOR_KEY","NEWS_KEY","PATROL_KEY"]')
+  assert.deepEqual(log.map(l => l.split(' ').slice(0, 2).join(' ')), ['whoami ', 'd1 create', 'd1 execute', 'd1 execute', 'deploy --config', 'secret bulk'].map(s => s.trim()))
+  assert.equal(log[2], 'd1 execute file')
+  assert.equal(log[3], 'd1 execute PRAGMA table_info(topics)')
+  assert.equal(log[5], 'secret bulk ["ADMIN_KEY","IP_SALT","MODERATOR_KEY","NEWS_KEY","PATROL_KEY"]')
   for (const k of ['ADMIN_KEY', 'MODERATOR_KEY', 'IP_SALT']) {
     const v = fs.readFileSync(path.join(conf, k), 'utf8').trim()
     assert.ok(v.length >= 32)
@@ -52,12 +59,23 @@ try {
   assert.match(out, /投稿の受付: あり/)
   assert.ok(!out.includes('turnstile-secret-test') && !out.includes('typesafe-test-key'))
   log = fs.readFileSync(calls, 'utf8').trim().split('\n')
-  assert.deepEqual(log.map(l => l.split(' ')[0]), ['whoami', 'deploy', 'secret'])
-  assert.equal(log[2], 'secret bulk ["ADMIN_KEY","IP_SALT","MODERATOR_KEY","NEWS_KEY","PATROL_KEY","TURNSTILE_SECRET","TYPESAFE_API_KEY"]')
+  assert.deepEqual(log.map(l => l.split(' ')[0]), ['whoami', 'd1', 'd1', 'deploy', 'secret'])
+  assert.equal(log[1], 'd1 execute file')
+  assert.equal(log[2], 'd1 execute PRAGMA table_info(topics)')
+  assert.equal(log[4], 'secret bulk ["ADMIN_KEY","IP_SALT","MODERATOR_KEY","NEWS_KEY","PATROL_KEY","TURNSTILE_SECRET","TYPESAFE_API_KEY"]')
   assert.equal(fs.readFileSync(path.join(conf, 'ADMIN_KEY'), 'utf8'), admin)
   const html = fs.readFileSync(path.join(here, '.dist/public/index.html'), 'utf8')
   assert.ok(html.includes("sitekey:'0x4AAAAAAAtestSiteKey'"))
   assert.ok(fs.existsSync(path.join(here, '.dist/public/admin.html')))
+
+  // 古い topics 表（summary / outlet なし）では ALTER する
+  process.env.KODAMA_TOPIC_COLS = 'day,question,source'
+  fs.writeFileSync(calls, '')
+  run()
+  log = fs.readFileSync(calls, 'utf8').trim().split('\n')
+  assert.ok(log.includes('d1 execute ALTER TABLE topics ADD COLUMN summary TEXT'))
+  assert.ok(log.includes('d1 execute ALTER TABLE topics ADD COLUMN outlet TEXT'))
+  delete process.env.KODAMA_TOPIC_COLS
   console.log('deploy PASS')
 } finally {
   fs.rmSync(tmp, {recursive: true, force: true})

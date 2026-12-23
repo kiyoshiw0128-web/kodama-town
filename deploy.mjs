@@ -11,6 +11,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import {d1Results, missingTopicAlters} from './migrate.mjs'
 
 const dry = process.argv.includes('--dry-run')
 const wrangler = process.env.WRANGLER_BIN || 'wrangler'
@@ -65,8 +66,15 @@ if (!dry) {
   fs.writeFileSync(path.join(dist, 'wrangler.jsonc'), JSON.stringify(config, null, 1))
 }
 const cfgArg = ['--config', path.join(dist, 'wrangler.jsonc')]
-// schema.sql は CREATE … IF NOT EXISTS だけなので毎回流す（後から足した表も本番に作られる）
+// schema.sql は CREATE … IF NOT EXISTS。足りない表は作る。既存の表への列追加は PRAGMA を見て ALTER する
 cf(['d1', 'execute', NAME, '--remote', '--file', path.join(here, 'schema.sql'), ...cfgArg])
+if (dry) log('topics の列を確認します')
+else {
+  const names = d1Results(cf(['d1', 'execute', NAME, '--remote', '--json', '--command', 'PRAGMA table_info(topics)', ...cfgArg])).map(r => r.name)
+  if (!names.length) throw Error('topics の列を読み取れませんでした')
+  for (const sql of missingTopicAlters(names))
+    cf(['d1', 'execute', NAME, '--remote', '--command', sql, ...cfgArg])
+}
 log('表を確認しました')
 
 // 4. 鍵（初回だけ乱数で作る。値は表示しない）
