@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import worker from './worker.mjs'
-import {newsDay} from './daily.mjs'
+import {newsDay,SUMMARY_MIN,SUMMARY_MAX,SUMMARY_STOPS} from './daily.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
 const key=crypto.randomUUID()
@@ -29,8 +29,16 @@ for(const publishedAt of [now-span-1,now+1]){
  const r=await send({candidates:candidates.map(c=>({...c,publishedAt:new Date(publishedAt).toISOString()}))})
  assert.equal((await r.json()).status,'日常')
 }
-// 要約がない・長すぎる・リンク入りの案は使わない
-for(const summary of [undefined,'短い','公園がひらいた'.repeat(15),'詳しくは https://example.org で','一。二。三。四。五。'])
+assert.equal(SUMMARY_MIN,10)
+assert.equal(SUMMARY_MAX,100)
+assert.equal(SUMMARY_STOPS,2)
+const twoStops='あ'.repeat(49)+'。'+'い'.repeat(49)+'。'
+assert.equal(twoStops.length,SUMMARY_MAX)
+assert.equal((twoStops.match(/。/g)||[]).length,SUMMARY_STOPS)
+// 上限ちょうど（2文・100文字）は使う。1文字超え・3文は使わない
+assert.equal((await (await send({candidates:candidates.map(c=>({...c,summary:twoStops}))})).json()).status,'予約済み')
+db.exec('DELETE FROM topics')
+for(const summary of [undefined,'短い','あ'.repeat(SUMMARY_MAX+1),'詳しくは https://example.org で','一。二。三。'])
  assert.equal((await (await send({candidates:candidates.map(c=>({...c,summary}))})).json()).status,'日常')
 for(const outlet of [undefined,'','あ'.repeat(21),'https://x'])
  assert.equal((await (await send({candidates:candidates.map(c=>({...c,outlet}))})).json()).status,'日常')
@@ -50,4 +58,6 @@ assert.deepEqual(await readTopic(midnight),[200,candidates[0].question,{summary:
 day+=2;Date.now=()=>now+2*span
 assert.equal((await (await send()).json()).status,'日常')
 assert.equal(db.prepare('SELECT count(*) n FROM topics').get().n,1)
+assert.match(readFileSync(new URL('./CLAUDE.md',import.meta.url),'utf8'),/examples-test\.mjs/)
+assert.doesNotMatch(readFileSync(new URL('./運用と引き継ぎ.md',import.meta.url),'utf8'),/PR #3（未取り込み）/)
 console.log('daily PASS')

@@ -1,13 +1,15 @@
 import {filter,questions} from './policy.mjs'
 export const newsDay=day=>![2,5,9].includes(day%10)
+// 要約は10〜100文字、句点は2つまで（2文まで）
+export const SUMMARY_MIN=10,SUMMARY_MAX=100,SUMMARY_STOPS=2
 
 function suitable(item,now){
  if(!item || typeof item.question!=='string'||typeof item.sourceURL!=='string')return false
  const {question,sourceURL,publishedAt,summary,outlet}=item
- // 時事の問いは問いだけでは何の話か分からないので、記事の要約（1文）を必須にする
+ // 時事の問いは問いだけでは何の話か分からないので、記事の要約を必須にする
  // 出典の媒体名（例: スポーツ報知）。画面の「出典：〇〇 ↗」に使う
  if(typeof outlet!=='string'||!outlet.trim()||outlet.length>20||/[\p{C}<@]|https?:/u.test(outlet))return false
- if(typeof summary!=='string'||summary.length<10||summary.length>100||(summary.match(/。/g)||[]).length>2||/[\p{C}]|https?:|www\.|@|<|選挙|政党|死傷|災害|逮捕|戦争|処罰|賛成|反対/u.test(summary))return false
+ if(typeof summary!=='string'||summary.length<SUMMARY_MIN||summary.length>SUMMARY_MAX||(summary.match(/。/g)||[]).length>SUMMARY_STOPS||/[\p{C}]|https?:|www\.|@|<|選挙|政党|死傷|災害|逮捕|戦争|処罰|賛成|反対/u.test(summary))return false
  if(question.length>50||filter(question)||!question.endsWith('？')||/[\p{C}]|選挙|政党|死傷|災害|逮捕|戦争|処罰|賛成|反対/u.test(question))return false
  if(typeof publishedAt!=='string'||!/(Z|[+-]\d\d:\d\d)$/.test(publishedAt))return false
  const age=now-Date.parse(publishedAt)
