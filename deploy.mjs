@@ -17,6 +17,7 @@ const wrangler = process.env.WRANGLER_BIN || 'wrangler'
 const here = path.dirname(new URL(import.meta.url).pathname)
 const conf = process.env.KODAMA_PROD_DIR || path.join(os.homedir(), '.config', 'kodama-town-prod')
 const NAME = 'kodama-town'
+const KEYS = ['ADMIN_KEY', 'PATROL_KEY', 'MODERATOR_KEY', 'NEWS_KEY', 'IP_SALT']
 const log = s => console.log((dry ? '[dry-run] ' : '') + s)
 
 function cf(args, input) {
@@ -70,10 +71,10 @@ cf(['d1', 'execute', NAME, '--remote', '--file', path.join(here, 'schema.sql'), 
 log('表を確認しました')
 
 // 4. 鍵（初回だけ乱数で作る。値は表示しない）
-for (const k of ['ADMIN_KEY', 'PATROL_KEY', 'MODERATOR_KEY', 'NEWS_KEY', 'IP_SALT'])
+for (const k of KEYS)
   if (!read(k)) save(k, crypto.randomBytes(32).toString('base64url'))
 const secrets = {}
-for (const k of ['ADMIN_KEY', 'PATROL_KEY', 'MODERATOR_KEY', 'NEWS_KEY', 'IP_SALT']) secrets[k] = read(k)
+for (const k of KEYS) secrets[k] = read(k)
 if (turnstile?.secret) secrets.TURNSTILE_SECRET = turnstile.secret
 if (read('typesafe-key')) secrets.TYPESAFE_API_KEY = read('typesafe-key')
 

@@ -6,6 +6,7 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 
 const here = path.dirname(new URL(import.meta.url).pathname)
+assert.equal((fs.readFileSync(path.join(here, 'deploy.mjs'), 'utf8').match(/\['ADMIN_KEY', 'PATROL_KEY', 'MODERATOR_KEY', 'NEWS_KEY', 'IP_SALT'\]/g) || []).length, 1, '鍵の名前リストは deploy.mjs に1回だけ書く')
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kodama-deploy-'))
 const conf = path.join(tmp, 'prod'), calls = path.join(tmp, 'calls.log'), stub = path.join(tmp, 'wrangler')
 fs.writeFileSync(stub, `#!/usr/bin/env node
