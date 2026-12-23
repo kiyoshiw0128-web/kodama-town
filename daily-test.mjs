@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import worker from './worker.mjs'
-import {newsDay} from './daily.mjs'
+import {newsDay,bannedWords} from './daily.mjs'
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))
 const key=crypto.randomUUID()
@@ -32,6 +32,11 @@ for(const publishedAt of [now-span-1,now+1]){
 // 要約がない・長すぎる・リンク入りの案は使わない
 for(const summary of [undefined,'短い','公園がひらいた'.repeat(15),'詳しくは https://example.org で','一。二。三。四。五。'])
  assert.equal((await (await send({candidates:candidates.map(c=>({...c,summary}))})).json()).status,'日常')
+assert.equal(bannedWords.test('選挙の結果'),true)
+assert.equal((readFileSync(new URL('./daily.mjs',import.meta.url),'utf8').match(/選挙\|政党\|死傷\|災害\|逮捕\|戦争\|処罰\|賛成\|反対/g)||[]).length,1)
+// 禁止語は問いでも要約でも使わない
+assert.equal((await (await send({candidates:candidates.map(c=>({...c,summary:'選挙の結果を伝える記事の要約です。'}))})).json()).status,'日常')
+assert.equal((await (await send({candidates:candidates.map((c,i)=>({...c,question:'選挙のあと町で何を話したい'+i+'？'}))})).json()).status,'日常')
 for(const outlet of [undefined,'','あ'.repeat(21),'https://x'])
  assert.equal((await (await send({candidates:candidates.map(c=>({...c,outlet}))})).json()).status,'日常')
 assert.equal((await (await send()).json()).status,'予約済み')
