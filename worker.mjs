@@ -51,11 +51,14 @@ async function handle(req,env){
  if(!Number.isInteger(day)||day<0||day>today||typeof token!=='string'||!/^[0-9a-f-]{36}$/.test(token))return deny(400)
  const viewer=await digest(token)
  const topic=await db.prepare('SELECT question,source,summary,outlet FROM topics WHERE day=?').bind(day).first()
- // 作例の表がまだない本番DBでも町は動かす
+ // 作例の表がまだない本番DBでも町は動かす。表がないこと以外の失敗は隠さない
  const examples=async()=>{try{
   const row=await db.prepare('SELECT texts FROM examples WHERE day=? AND question=?').bind(day,topic?.question||questions[day%questions.length]).first()
   return row?JSON.parse(row.texts):[]
- }catch{return []}}
+ }catch(e){
+  if(/no such table:\s*examples\b/i.test(String(e?.message||e)+'\n'+String(e?.cause?.message||'')))return []
+  throw e
+ }}
  const feed=async()=>{
  const {results}=await db.prepare(`SELECT p.id,p.text,p.at,p.author=? AS mine,count(h.viewer) AS total,
  max(CASE WHEN h.viewer=? THEN 1 ELSE 0 END) AS liked FROM posts p LEFT JOIN hearts h ON h.post=p.id

@@ -49,7 +49,12 @@ if(news){
  await call('daily',{day:news,candidates},env.MODERATOR_KEY)
  assert.equal(db.prepare('SELECT count(*) n FROM examples').get().n,0)
 }else console.log('（明日は日常枠のため、予約の確認は省略）')
+// 壊れた作例データは空配列にせず、失敗として返す
+const current=db.prepare('SELECT question FROM topics WHERE day=?').get(today)?.question||questions[today%questions.length]
+db.prepare('INSERT OR REPLACE INTO examples VALUES(?,?,?)').run(today,current,'not-json')
+assert.equal((await call('feed',{day:today,token}))[0],503)
 // 作例の表がない本番DB（移行前）でも町は開く
 db.exec('DROP TABLE examples')
 assert.equal((await call('feed',{day:today,token}))[0],200)
+assert.deepEqual((await feed()).examples,[])
 console.log('examples PASS')
